@@ -22,13 +22,14 @@ Branch: `feature/mcp-evolution` · Target version: **1.5.0** (unreleased) · Las
 | Suite | Environment | Result |
 | --- | --- | --- |
 | Unit + integration + e2e + TLS | PHP 8.4.29 (Windows) | 111 tests, 2,597 assertions, all passing |
+| Unit + integration + e2e + TLS | PHP 8.1.34 and 8.5.14 (official Docker images, Linux) | 111 tests, 2,597 assertions, all passing |
 | Live, every tool | MediaWiki 1.39.17 (Docker, SQLite, `it`) | 1 test, 725 assertions, passing |
 | Live, every tool | MediaWiki 1.43.14 | 725 assertions, passing |
 | Live, every tool | MediaWiki 1.47.1 | 725 assertions, passing |
 | PHPStan level 5 | src + tests | no errors |
 | PHPCS PSR-12 | src + tests + config | no violations |
 
-PHP 8.1, 8.2, 8.3 and 8.5 are covered by the CI matrix but were not run locally.
+PHP 8.2 and 8.3 are covered by the CI matrix but were not run locally. The mbstring fallback is not exercised by tests (every tested PHP build ships mbstring).
 
 ## In progress
 

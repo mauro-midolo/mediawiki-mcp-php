@@ -130,7 +130,7 @@ Details: [PROXY.md](PROXY.md).
 | --- | --- | --- |
 | `storage_path` | system temp | Private directory (mode 0700, deny-all `.htaccess`). On shared hosts set a path inside your home directory. |
 | `secret_key` | generated | 64+ hex characters for signing cursors, tickets and cache entries. If empty, a key is generated in storage. |
-| `cache.enabled` | `false` | Caches read responses per client; every write invalidates the whole cache. Enable only with a private `storage_path`, because cached pages are stored there. |
+| `cache.enabled` | `false` | Caches read responses per client; every write through this server invalidates the whole cache, while edits made directly on the wiki become visible after the TTL. Revision checks before writes always bypass the cache. Enable only with a private `storage_path`, because cached pages are stored there. |
 | `cache.ttl` / `cache.siteinfo_ttl` | 60 / 3600 s | Lifetimes. |
 | `audit.enabled` | `false` | JSON lines with time, client, hashed IP, tool, outcome and redacted arguments. |
 | `audit.path` | storage `logs/` | Custom log file. |
