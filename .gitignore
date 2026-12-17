@@ -14,3 +14,8 @@ __pycache__/
 .idea/
 .vscode/
 .DS_Store
+/vendor/
+.phpunit.cache/
+.phpunit.result.cache
+/build/
+/storage/

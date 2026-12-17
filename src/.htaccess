@@ -1,0 +1,29 @@
+# MediaWiki MCP - Apache protection for the deployment directory.
+# Only index.php (MCP endpoint) and diagnostics.php (disabled by default) are reachable.
+
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_authz_core.c>
+  Require all denied
+  <FilesMatch "^(index|diagnostics)\.php$">
+    Require all granted
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order deny,allow
+  Deny from all
+  <FilesMatch "^(index|diagnostics)\.php$">
+    Allow from all
+  </FilesMatch>
+</IfModule>
+
+# Forward the Authorization header to PHP (CGI/FastCGI setups drop it otherwise).
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+<IfModule mod_setenvif.c>
+  SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>
