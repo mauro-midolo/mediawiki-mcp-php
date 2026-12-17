@@ -1,0 +1,14 @@
+# Secret scanning configuration (gitleaks). Default rules plus an allowlist
+# for the synthetic credentials used by the test suites and the disposable
+# local MediaWiki container. Never add real secrets here.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test fixtures"
+regexes = [
+  '''0123456789abcdefghijklmnopqrstuv''',
+  '''mock-password''',
+  '''LocalAdminPass2026''',
+  '''e2e-token-0123456789abcdef0123456789abcdef''',
+]

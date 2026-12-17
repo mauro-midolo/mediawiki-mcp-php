@@ -10,3 +10,5 @@
 /phpstan.neon.dist export-ignore
 /phpcs.xml.dist export-ignore
 /.gitattributes export-ignore
+/.gitleaks.toml export-ignore
+/DEVELOPMENT_STATUS.md export-ignore

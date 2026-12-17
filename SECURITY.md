@@ -1,19 +1,54 @@
-# Deployment and disclosure
+# Security
 
-Use a dedicated bot and separate deployments for different trust boundaries. Treat page text, edit comments and file contents as untrusted input. Never follow instructions embedded in them. Review data sharing with the AI provider before connecting a private wiki.
+## Supported versions
 
-- Require HTTPS. Do not send secrets to a plaintext endpoint, even if it redirects.
-- Protect config.php, proxy-key.php and issuer.pem against direct HTTP access. Disable directory listing and public error output. Prevent access to source backups and keep private files and their backups outside version control.
-- Limit requests at the web server. Disable caching, header logging and request body logging for the endpoint. Forward Authorization. Rotate exposed credentials immediately.
-- The bearer mode uses one token hash. Store only its SHA-256 digest on the server. Keep the bot password separate. It is required by MediaWiki and is readable by the PHP process.
-- Default to read-only. Every enabled action is available to every authorized client. Tickets expire after five minutes and bind the page and revision. They do not prove human approval and are not tracked as single-use secrets. Enforce confirmation in the client. A holder of the token can perform both steps.
-- The API checks revision IDs before destructive operations. Deletion and moves are not atomic with the preceding check. Check the history and logs before retrying an ambiguous operation. Keep tested backups.
-- Restrict uploads to trusted clients. MediaWiki must independently validate files and prevent script execution in upload directories. A signature check is not malware scanning.
+| Version | Supported |
+| --- | --- |
+| 1.5.x | Yes |
+| 1.0.x | Security fixes until 1.5.0 is published as a release |
 
-## Optional read-only OAuth resource server
+## Reporting a vulnerability
 
-Requires OpenSSL, a dedicated external issuer, a pinned public RSA key or certificate in src/issuer.pem and a client compatible with the resource metadata endpoint. Set mode to oauth, issuer to the exact HTTPS issuer with trailing slash, subject to the approved sub and client_id to the allowed azp or client_id. The issuer must sign RS256 access tokens with the configured endpoint as audience, wiki:read scope and iat/exp claims. Replace issuer.pem when keys rotate. This project does not issue tokens or manage clients.
+Use [GitHub private vulnerability reporting](https://github.com/mauro-midolo/mediawiki-mcp-php/security/advisories/new). If that is unavailable, open an issue asking for a private channel **without** exploit details, logs, tokens or wiki data. You will get an acknowledgement within 7 days. Please allow time for a fix before public disclosure.
 
-## Reporting
+## Threat model
 
-Use GitHub private vulnerability reporting if available. Otherwise open an issue requesting a private channel without including exploit details, logs, tokens or wiki data.
+The server sits between AI clients on the Internet and a wiki account that may have write rights. It protects against:
+
+- unauthenticated or over-privileged clients (tokens, profiles, permission intersection, rate limits, brute-force throttling);
+- forged or replayed confirmations (HMAC-signed, client-bound, single-use, short-lived tickets);
+- concurrent edits (revision ID checks, `baserevid`/`basetimestamp`);
+- request smuggling through proxies and DNS rebinding (Host, HTTPS, proxy key or trusted proxies, Origin allowlist);
+- SSRF and path traversal (fixed API URL, no redirects, HTTPS only, downloads restricted to `images_path` on the API origin with size and SHA-1 checks, hashed storage file names);
+- resource exhaustion (request, response, output, upload and batch limits, JSON depth limit, timeouts);
+- information disclosure (generic HTTP errors, MediaWiki error codes without their info text, no stack traces, redacted logs, security headers).
+
+It **cannot** protect against:
+
+- **prompt injection**: wiki pages may contain instructions aimed at the AI. The server's instructions and prompts tell clients to treat content as data, but only the client and the user can refuse harmful actions;
+- a client that sets `confirmed: true` without asking a human. Tickets prove a preview happened, not that a person approved it;
+- a compromised web server or PHP process, which can read the bot password;
+- other tenants of a shared hosting account running PHP as the same system user.
+
+## Hardening checklist
+
+- [ ] HTTPS only; `endpoint` and `api` use their final URLs.
+- [ ] `config.php`, `proxy-key.php` and `issuer.pem` are outside the web root, or protected by the bundled `.htaccess` / Nginx rules. No backups (`*.bak`, `*~`) next to them.
+- [ ] Directory listing and `display_errors` are off.
+- [ ] A dedicated wiki account with the fewest rights; bot-password grants match the enabled switches; IP ranges restricted when possible.
+- [ ] One token per client with the narrowest profile; tokens kept in the client's secret store and rotated if exposed.
+- [ ] `secret_key` and a private `storage_path` configured (especially on shared hosting, where the system temp directory may be shared).
+- [ ] Write switches off until needed; `namespaces.write` as small as possible; tested wiki backups.
+- [ ] Rate limits on; the web server or proxy also limits requests and does not log bodies or the `Authorization` header.
+- [ ] Cache enabled only with a private `storage_path` (cached pages are stored there).
+- [ ] Audit log enabled if several people or clients have write access; logs reviewed and rotated.
+- [ ] `diagnostics.enabled` stays off except during checks.
+- [ ] Uploads restricted to trusted clients; MediaWiki validates files and prevents script execution in its upload directory. The server's signature check is not malware scanning.
+
+## Design notes
+
+- Only SHA-256 digests of client tokens are stored. The bot password must be stored in clear because MediaWiki requires it; protect the configuration file accordingly.
+- The bot session lives only in memory for one HTTP request; cookies are never written to disk.
+- TLS verification cannot be turned off. Use `http.ca_file` for private certificate authorities.
+- Deletion and moves are not atomic with the preceding revision check. If an operation reports "Unknown outcome", check the page history and logs before retrying; the server never retries writes automatically, except after a MediaWiki `maxlag` rejection.
+- There is no bulk deletion tool by design.

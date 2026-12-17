@@ -1,0 +1,42 @@
+# Nginx terminating TLS in front of a separate PHP origin (proxy.mode = managed_key).
+# Place inside the public HTTPS server block. Replace host names, path and key.
+# Origin configuration:
+#   'proxy' => ['mode' => 'managed_key', 'origin_host' => 'origin.example.org'],
+#   config/proxy-key.php returns the SHA-256 digest of the key below.
+
+location = /mcp/index.php {
+    if ($scheme != https) { return 403; }
+    limit_except POST OPTIONS { deny all; }
+
+    proxy_pass https://origin.example.org;
+    proxy_http_version 1.1;
+    proxy_ssl_server_name on;
+    proxy_ssl_name origin.example.org;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    proxy_ssl_verify_depth 4;
+
+    proxy_set_header Host origin.example.org;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-MCP-Proxy-Key "REPLACE_WITH_INDEPENDENT_RANDOM_KEY";
+    proxy_set_header Authorization $http_authorization;
+    proxy_set_header Cookie "";
+    proxy_hide_header Set-Cookie;
+
+    proxy_cache off;
+    proxy_buffering off;
+    proxy_read_timeout 120s;
+    client_max_body_size 2m;
+    access_log /var/log/nginx/mcp.access.log;   # do not add $http_authorization or $request_body
+}
+
+# Same host, PHP behind a local proxy (proxy.mode = trusted_proxies):
+#   'proxy' => ['mode' => 'trusted_proxies', 'trusted_proxies' => ['127.0.0.1']],
+# location = /mcp/index.php {
+#     proxy_pass http://127.0.0.1:8080;
+#     proxy_set_header Host $host;
+#     proxy_set_header X-Forwarded-Proto https;
+#     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+#     proxy_set_header Authorization $http_authorization;
+# }
