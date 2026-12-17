@@ -15,9 +15,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          object-format: sha256
       - name: Check that the tag matches the code version
         run: |
           TAG="${GITHUB_REF_NAME#v}"
