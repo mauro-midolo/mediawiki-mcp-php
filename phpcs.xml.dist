@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<ruleset name="mediawiki-mcp-php">
+    <description>PSR-12 with a relaxed line length for schema definitions.</description>
+    <file>src</file>
+    <file>tests</file>
+    <file>config</file>
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+    <rule ref="PSR12">
+        <exclude name="PSR1.Files.SideEffects.FoundWithSymbols"/>
+    </rule>
+    <rule ref="Generic.Files.LineLength">
+        <properties>
+            <property name="lineLimit" value="360"/>
+            <property name="absoluteLineLimit" value="0"/>
+        </properties>
+    </rule>
+</ruleset>
