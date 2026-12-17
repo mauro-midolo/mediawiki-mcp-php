@@ -1,0 +1,33 @@
+# Apache virtual host serving the MCP endpoint directly over HTTPS (proxy.mode = none).
+# The bundled mcp/.htaccess does the same when AllowOverride is enabled.
+
+<VirtualHost *:443>
+    ServerName wiki.example.org
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/wiki.example.org/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/wiki.example.org/privkey.pem
+
+    # ... your MediaWiki configuration ...
+
+    Alias /mcp /var/www/mcp
+    <Directory /var/www/mcp>
+        Options -Indexes
+        AllowOverride None
+        Require all denied
+        <FilesMatch "^index\.php$">
+            Require all granted
+        </FilesMatch>
+        <FilesMatch "^diagnostics\.php$">
+            # Enable only while checking, and only from your address.
+            Require ip 192.0.2.10
+        </FilesMatch>
+    </Directory>
+
+    # Forward the Authorization header to PHP (needed with PHP-FPM/CGI).
+    SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+
+    # Keep the configuration outside DocumentRoot, e.g. /var/www/config/config.php,
+    # or set: SetEnv MEDIAWIKI_MCP_CONFIG /etc/mediawiki-mcp/config.php
+
+    # Do not log request bodies; avoid %{Authorization}i in LogFormat.
+</VirtualHost>

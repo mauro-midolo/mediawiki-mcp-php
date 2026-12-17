@@ -1,4 +1,7 @@
-config.php
+# Private configuration (anchored: must not match src/Config/Config.php on case-insensitive systems).
+/config/config.php
+/src/config.php
+/config.php
 proxy-key.php
 *.pem
 *.key
@@ -14,3 +17,8 @@ __pycache__/
 .idea/
 .vscode/
 .DS_Store
+/vendor/
+.phpunit.cache/
+.phpunit.result.cache
+/build/
+/storage/

@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax:
+    name: PHP syntax (${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.1', '8.5']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          object-format: sha256
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+      - name: Lint every PHP file
+        run: find src config tests -name '*.php' -print0 | xargs -0 -n1 -P4 php -l -n | (! grep -v '^No syntax errors')
+
+  tests:
+    name: Tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          object-format: sha256
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, json, mbstring, openssl
+          coverage: none
+      - name: Install development dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Unit and integration tests
+        run: vendor/bin/phpunit
+
+  static-analysis:
+    name: Static analysis and code style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          object-format: sha256
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - name: PHP_CodeSniffer (PSR-12)
+        run: vendor/bin/phpcs
+
+  dependencies:
+    name: Development dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          object-format: sha256
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Validate composer.json and composer.lock
+        run: composer validate --strict
+      - name: Audit for known vulnerabilities
+        run: composer audit --locked
+      - name: Runtime has no Composer dependencies
+        run: |
+          php -r '$c = json_decode(file_get_contents("composer.json"), true);
+            $extra = array_diff(array_keys($c["require"]), ["php", "ext-curl", "ext-json"]);
+            if ($extra) { fwrite(STDERR, "Unexpected runtime dependencies: " . implode(", ", $extra) . PHP_EOL); exit(1); }'
+
+  secrets:
+    name: Secret scanning
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          object-format: sha256
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  mediawiki:
+    name: Live MediaWiki ${{ matrix.mediawiki }}
+    runs-on: ubuntu-latest
+    needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        mediawiki: ['1.39', '1.43', '1.47']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          object-format: sha256
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Start a disposable MediaWiki
+        run: bash tests/Live/setup-mediawiki.sh ${{ matrix.mediawiki }} 8089
+      - name: Run every tool against it
+        env:
+          MEDIAWIKI_MCP_LIVE_API: http://127.0.0.1:8089/api.php
+          MEDIAWIKI_MCP_LIVE_BOT_USER: Admin@MCP
+          MEDIAWIKI_MCP_LIVE_BOT_PASSWORD: 0123456789abcdefghijklmnopqrstuv
+        run: vendor/bin/phpunit --testsuite live
+
+  package:
+    name: Package dry run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          object-format: sha256
+      - name: Build the installation archive
+        run: bash .github/scripts/package.sh 0.0.0-ci
+      - name: Check the archive contents
+        run: |
+          unzip -l build/mediawiki-mcp-php-0.0.0-ci.zip | tee build/listing.txt
+          grep -q 'mediawiki-mcp-php/mcp/index.php' build/listing.txt
+          grep -q 'mediawiki-mcp-php/config/config.example.php' build/listing.txt
+          ! grep -E '(^|/)(tests|vendor)/|config/config\.php$|\.pem$|proxy-key\.php' build/listing.txt

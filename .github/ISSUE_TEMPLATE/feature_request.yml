@@ -1,0 +1,37 @@
+name: Feature request
+description: Propose a new tool, option or improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What do you want to do with your wiki through an MCP client?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Tool name, inputs and outputs, or configuration. Mention the MediaWiki API modules involved if you know them.
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Does it change wiki content?
+      options:
+        - "No, read-only"
+        - "Yes, single page"
+        - "Yes, several pages (needs preview and confirmation)"
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Project constraints
+      options:
+        - label: Works on shared PHP hosting without extra services, databases or Composer at runtime.
+          required: true
+        - label: I checked docs/TOOLS.md and the open issues for duplicates.
+          required: true
