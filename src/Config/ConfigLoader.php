@@ -124,6 +124,13 @@ final class ConfigLoader
     private static function environment(): array
     {
         $out = [];
+        // Web servers expose SetEnv/fastcgi_param values in $_SERVER (sometimes with a REDIRECT_ prefix).
+        foreach ($_SERVER as $k => $v) {
+            $name = preg_replace('/^(?:REDIRECT_)+/', '', (string)$k) ?? '';
+            if (str_starts_with($name, 'MEDIAWIKI_MCP_') && is_string($v)) {
+                $out[$name] ??= $v;
+            }
+        }
         foreach (getenv() as $k => $v) {
             if (str_starts_with((string)$k, 'MEDIAWIKI_MCP_')) {
                 $out[$k] = $v;
