@@ -1,4 +1,7 @@
-config.php
+# Private configuration (anchored: must not match src/Config/Config.php on case-insensitive systems).
+/config/config.php
+/src/config.php
+/config.php
 proxy-key.php
 *.pem
 *.key
