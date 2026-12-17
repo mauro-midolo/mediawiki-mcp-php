@@ -1,0 +1,17 @@
+location = /mcp/index.php {
+    if ($scheme != https) { return 403; }
+    proxy_pass https://origin.example.org;
+    proxy_http_version 1.1;
+    proxy_ssl_server_name on;
+    proxy_ssl_name origin.example.org;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    proxy_ssl_verify_depth 4;
+    proxy_set_header Host origin.example.org;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-MCP-Proxy-Key "REPLACE_WITH_INDEPENDENT_RANDOM_KEY";
+    proxy_set_header Authorization $http_authorization;
+    proxy_set_header Cookie "";
+    proxy_hide_header Set-Cookie;
+    proxy_cache off;
+}

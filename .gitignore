@@ -1,0 +1,16 @@
+config.php
+proxy-key.php
+*.pem
+*.key
+.env*
+*.log
+*.bak
+*.old
+*.swp
+*~
+*.zip
+*.conf
+__pycache__/
+.idea/
+.vscode/
+.DS_Store

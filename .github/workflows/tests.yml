@@ -1,0 +1,15 @@
+name: PHP checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: php -v && php --ri curl
+      - run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: python3 tests/test.py
+      - run: php tests/oauth.php
