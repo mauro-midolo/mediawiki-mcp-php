@@ -103,10 +103,18 @@ final class EndToEndTest extends TestCase
         }
         $ctx = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $lines), 'content' => $body,
             'ignore_errors' => true, 'timeout' => 20]]);
-        $out = (string)@file_get_contents("http://127.0.0.1:{$this->mcpPort}$path", false, $ctx);
+        // stream_get_meta_data() instead of $http_response_header, which PHP 8.5 deprecates.
+        $fp = @fopen("http://127.0.0.1:{$this->mcpPort}$path", 'r', false, $ctx);
+        $out = '';
+        $raw = [];
+        if ($fp !== false) {
+            $raw = (array)(stream_get_meta_data($fp)['wrapper_data'] ?? []);
+            $out = (string)stream_get_contents($fp);
+            fclose($fp);
+        }
         $status = 0;
         $respHeaders = [];
-        foreach ((array)$http_response_header as $h) {
+        foreach ($raw as $h) {
             if (preg_match('#^HTTP/\S+ (\d+)#', $h, $m)) {
                 $status = (int)$m[1];
             } elseif (str_contains($h, ':')) {
